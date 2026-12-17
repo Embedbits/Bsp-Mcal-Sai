@@ -1132,7 +1132,7 @@ void Ut_Sai_Get_ClkParam_RateErrorLimit_IsChecked( void )
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR,
                        SaiPriv_Get_ClkParam( UT_SAI_KERNEL_CLK_INEXACT_HZ, &config, &layout, &clkParam ) );
 
-    config.MaxRateError_ppm = UT_SAI_MAX_ERROR_PPM_LOOSE;
+    config.MaxRateErrorPpm  = UT_SAI_MAX_ERROR_PPM_LOOSE;
     TEST_ASSERT_EQUAL( SAI_REQUEST_OK,
                        SaiPriv_Get_ClkParam( UT_SAI_KERNEL_CLK_INEXACT_HZ, &config, &layout, &clkParam ) );
 
@@ -1478,7 +1478,7 @@ void Ut_Sai_Check_Config_ItemBeyondList_ReturnsError( void )
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR, SaiPriv_Check_Config( &bad ) );
     bad = config; bad.DmaPriority = GPDMA_PRIORITY_CNT;
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR, SaiPriv_Check_Config( &bad ) );
-    bad = config; bad.MaxRateError_ppm = UT_SAI_MAX_ERROR_PPM_NEGATIVE;
+    bad = config; bad.MaxRateErrorPpm  = UT_SAI_MAX_ERROR_PPM_NEGATIVE;
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR, SaiPriv_Check_Config( &bad ) );
     bad = config; bad.MuteDetectFrames = UT_SAI_MUTE_FRAMES_HIGH;
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR, SaiPriv_Check_Config( &bad ) );
@@ -2580,7 +2580,7 @@ void Ut_Sai_Get_SampleRate_AfterInit_ReturnsValues( void )
     TEST_ASSERT_EQUAL( SAI_REQUEST_ERROR, Sai_Get_SampleRateError( SAI_PERIPH_1, SAI_BLOCK_A, &rateError ) );
 
     ut_KernelClk            = UT_SAI_KERNEL_CLK_INEXACT_HZ;
-    config.MaxRateError_ppm = UT_SAI_MAX_ERROR_PPM_LOOSE;
+    config.MaxRateErrorPpm  = UT_SAI_MAX_ERROR_PPM_LOOSE;
     TEST_ASSERT_EQUAL( SAI_REQUEST_OK, Sai_Init( &config ) );
     TEST_ASSERT_EQUAL( SAI_REQUEST_OK, Sai_Get_SampleRate( SAI_PERIPH_1, SAI_BLOCK_A, &sampleRate ) );
     TEST_ASSERT_EQUAL_UINT32( UT_SAI_RATE_INEXACT_HZ, sampleRate );

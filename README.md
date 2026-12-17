@@ -34,7 +34,7 @@ the implementation.
 How the interface behaves on STM32H5:
 
 - `Sai_Init` checks everything before it writes a register (lists, role and synchronization rules, protocol rules, pins of
-  the block, frame layout, kernel clock and the divider with the tolerance `MaxRateError_ppm`), then configures the
+  the block, frame layout, kernel clock and the divider with the tolerance `MaxRateErrorPpm`), then configures the
   kernel clock and the interrupt of the instance, the registers (verified by the read-back) and the pins; a failed step
   deinitializes the block. The block is left stopped.
 - The sample rate of a master block is the kernel clock divided by `MCKDIV` (1..63) and by 256 / 512 (master clock output,
@@ -118,7 +118,7 @@ Rules:
 2. The sample rate is calculated from the kernel clock (read from the RCC module) and the dividers of the master
    clock and the bit clock. If the required rate cannot be made exactly, the closest one is used and
    `Sai_Get_SampleRate` returns the achieved value and its error; a result outside of the tolerance of
-   the configuration (`MaxRateError_ppm`) is an error.
+   the configuration (`MaxRateErrorPpm`) is an error.
 3. The audio format (data size, slots, protocol, role) is changed only on a stopped sub-block; the mute and the sample
    rate of a master block can be changed during the stream where the hardware allows it.
 4. The **stream buffer** is an array of samples; the half and the complete callback tell the application which half

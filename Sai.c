@@ -90,8 +90,10 @@
 #define SAI_DMA_TRANSFERS_CNT               ( 1u )
 
 /** \brief Errors of the Gpdma channel that are reported as the DMA error of the stream */
-#define SAI_DMA_ERROR_MASK                  ( GPDMA_ERROR_TRANSFER      | GPDMA_ERROR_CONFIG_UPDATE | \
-                                              GPDMA_ERROR_CONFIG_ERROR  | GPDMA_ERROR_TRIG_OVERRUN )
+#define SAI_DMA_ERROR_MASK                  ( (gpdma_ErrorMaskId_t)( (uint32_t)GPDMA_ERROR_TRANSFER      | \
+                                                                     (uint32_t)GPDMA_ERROR_CONFIG_UPDATE | \
+                                                                     (uint32_t)GPDMA_ERROR_CONFIG_ERROR  | \
+                                                                     (uint32_t)GPDMA_ERROR_TRIG_OVERRUN    ) )
 
 /** \brief The circular buffer has two halves */
 #define SAI_BUFFER_HALVES                   ( 2u )
@@ -1518,7 +1520,7 @@ static void SaiPriv_Dma_Error_2B( gpdma_ErrorMaskId_t errorMask )
 
 
 /** \brief Gpdma half transfer handler of every sub-block */
-static gpdma_IsrCallback * const sai_DmaHalfIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
+static gpdma_IsrCallback_t * const sai_DmaHalfIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
 {
 #if defined(SAI1)
     [SAI_PERIPH_1] =
@@ -1538,7 +1540,7 @@ static gpdma_IsrCallback * const sai_DmaHalfIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT
 
 
 /** \brief Gpdma transfer complete handler of every sub-block */
-static gpdma_IsrCallback * const sai_DmaCompleteIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
+static gpdma_IsrCallback_t * const sai_DmaCompleteIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
 {
 #if defined(SAI1)
     [SAI_PERIPH_1] =
@@ -1558,7 +1560,7 @@ static gpdma_IsrCallback * const sai_DmaCompleteIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK
 
 
 /** \brief Gpdma error handler of every sub-block */
-static gpdma_IsrErrCallback * const sai_DmaErrorIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
+static gpdma_IsrErrCallback_t * const sai_DmaErrorIsr[ SAI_PERIPH_CNT ][ SAI_BLOCK_CNT ] =
 {
 #if defined(SAI1)
     [SAI_PERIPH_1] =
@@ -2646,7 +2648,7 @@ sai_RequestState_t Sai_Get_DefaultConfig( sai_BlockConfig_t * const saiConfig )
         saiConfig->ClkSrc               = SAI_CLK_SRC_PLL2P;
         saiConfig->MclkOutput           = SAI_FUNCTION_INACTIVE;
         saiConfig->MclkRatio            = SAI_MCLK_RATIO_256;
-        saiConfig->MaxRateError_ppm     = SAI_DEFAULT_MAX_RATE_ERROR_PPM;
+        saiConfig->MaxRateErrorPpm      = SAI_DEFAULT_MAX_RATE_ERROR_PPM;
         saiConfig->MuteValue            = SAI_MUTE_VALUE_ZERO;
         saiConfig->AutoMute             = SAI_FUNCTION_INACTIVE;
         saiConfig->MuteDetectFrames     = 0u;

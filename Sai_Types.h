@@ -415,7 +415,7 @@ typedef struct
     sai_ClkSrc_t         ClkSrc;               /**< Kernel clock source of the instance                        */
     sai_FunctionState_t  MclkOutput;           /**< The master clock is output on the MCLK pin                 */
     sai_MclkRatio_t      MclkRatio;            /**< Master clock to sample rate ratio                          */
-    sai_RateError_ppm_t  MaxRateError_ppm;     /**< Highest accepted error of the sample rate (absolute value) */
+    sai_RateError_ppm_t  MaxRateErrorPpm;      /**< Highest accepted error of the sample rate (absolute value) */
     sai_MuteValue_t      MuteValue;            /**< Value sent in the mute mode                                */
     sai_FunctionState_t  AutoMute;             /**< The transmitter mutes itself after an underrun             */
     sai_MuteFrameCnt_t   MuteDetectFrames;     /**< Receiver: zero frames that are reported as the mute        */

@@ -484,7 +484,7 @@ static uint64_t SaiPriv_AbsDiff( uint64_t valueA, uint64_t valueB )
 /**
  * \brief Checks the ranges of every item of a configuration (the values that are lists).
  *
- * \param config [in] : Configuration to check, not NULL.
+ * \param config [in] : Configuration to check, not SAI_NULL_PTR.
  *
  * \return SAI_REQUEST_OK when every item is inside its list.
  */
@@ -508,7 +508,7 @@ static sai_RequestState_t SaiPriv_Check_Ranges( const sai_BlockConfig_t * const 
         ( SAI_CLK_SRC_CNT             >  config->ClkSrc           ) &&
         ( SAI_FUNCTION_ACTIVE         >= config->MclkOutput       ) &&
         ( SAI_MCLK_RATIO_CNT          >  config->MclkRatio        ) &&
-        ( 0                           <= config->MaxRateError_ppm ) &&
+        ( 0                           <= config->MaxRateErrorPpm  ) &&
         ( SAI_MUTE_VALUE_CNT          >  config->MuteValue        ) &&
         ( SAI_FUNCTION_ACTIVE         >= config->AutoMute         ) &&
         ( SAI_MUTE_DETECT_FRAMES_MAX  >= config->MuteDetectFrames ) &&
@@ -1085,7 +1085,7 @@ sai_RequestState_t SaiPriv_Get_ClkMode( const sai_BlockConfig_t * const config, 
 
 /**
  * \brief Calculates the clock generator parameters of a master block for a kernel clock and judges the
- *        result against the tolerance of the configuration (MaxRateError_ppm).
+ *        result against the tolerance of the configuration (MaxRateErrorPpm).
  *
  * \param kernelClk [in]  : Frequency of the kernel clock (Hz).
  * \param config    [in]  : Configuration of a master block, checked.
@@ -1141,7 +1141,7 @@ sai_RequestState_t SaiPriv_Get_ClkParam( sai_Frequency_Hz_t kernelClk,
         {
             const sai_RateError_ppm_t absError = SaiPriv_AbsRateError( clkParam->RateError );
 
-            if( absError > config->MaxRateError_ppm )
+            if( absError > config->MaxRateErrorPpm )
             {
                 retState = SAI_REQUEST_ERROR;
             }
@@ -1291,7 +1291,8 @@ sai_RequestState_t SaiPriv_Get_FrameLayout( const sai_BlockConfig_t * const conf
  *
  * \param config   [in]  : Configuration, checked.
  * \param layout   [in]  : Frame layout of the configuration (SaiPriv_Get_FrameLayout).
- * \param clkParam [in]  : Clock generator parameters of a master block (SaiPriv_Get_ClkParam), NULL for a slave.
+ * \param clkParam [in]  : Clock generator parameters of a master block (SaiPriv_Get_ClkParam), SAI_NULL_PTR for a
+ *                         slave.
  * \param regImage [out] : Register values.
  *
  * \return SAI_REQUEST_OK when the values were built, SAI_REQUEST_ERROR for an invalid parameter or a master

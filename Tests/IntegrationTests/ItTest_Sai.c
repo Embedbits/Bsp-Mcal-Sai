@@ -189,12 +189,12 @@ static void ItSai_Configure_Pll2( void )
     rcc_PllConfigStruct_t pllConfig;
     rcc_FreqHz_t          kernelClk = 0u;
 
-    pllConfig.Pll_Source   = RCC_PLL_SRC_HSI;
-    pllConfig.M_Divider    = IT_SAI_PLL_M_DIV;
-    pllConfig.N_Multiplier = IT_SAI_PLL_N_MULT;
-    pllConfig.P_Divider    = IT_SAI_PLL_OUT_DIV;
-    pllConfig.Q_Divider    = IT_SAI_PLL_OUT_DIV;
-    pllConfig.R_Divider    = IT_SAI_PLL_OUT_DIV;
+    pllConfig.PllSource    = RCC_PLL_SRC_HSI;
+    pllConfig.MDivider     = IT_SAI_PLL_M_DIV;
+    pllConfig.NMultiplier  = IT_SAI_PLL_N_MULT;
+    pllConfig.PDivider     = IT_SAI_PLL_OUT_DIV;
+    pllConfig.QDivider     = IT_SAI_PLL_OUT_DIV;
+    pllConfig.RDivider     = IT_SAI_PLL_OUT_DIV;
 
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Set_PllConfig( RCC_PLL_2, &pllConfig ) );
     TEST_ASSERT_EQUAL( RCC_REQUEST_OK, Rcc_Set_PllActive( RCC_PLL_2 ) );
@@ -214,7 +214,7 @@ static sai_BlockConfig_t ItSai_Get_Config( void )
     config.SckPin               = SAI_SCK_A_PIN_SAI1_PE5;
     config.FsPin                = SAI_FS_A_PIN_SAI1_PE4;
     config.MclkOutput           = SAI_FUNCTION_ACTIVE;
-    config.MaxRateError_ppm     = IT_SAI_MAX_ERROR_PPM;
+    config.MaxRateErrorPpm      = IT_SAI_MAX_ERROR_PPM;
     config.IrqPriority          = IT_SAI_IRQ_PRIO;
     config.XferHalfCallback     = ItSai_Callback_Half;
     config.XferCompleteCallback = ItSai_Callback_Complete;
@@ -650,7 +650,7 @@ void It_Sai_Pdm_Microphone_StreamsSamples( void )
     configA.Role             = SAI_ROLE_MASTER_RX;
     configA.MclkOutput       = SAI_FUNCTION_INACTIVE;
     configA.SampleRate       = IT_SAI_PDM_RATE_HZ;
-    configA.MaxRateError_ppm = IT_SAI_MAX_ERROR_PPM;
+    configA.MaxRateErrorPpm  = IT_SAI_MAX_ERROR_PPM;
 
     ItSai_Configure_Pll2();
     TEST_ASSERT_EQUAL( SAI_REQUEST_OK, Sai_Get_DefaultPdmConfig( &pdmConfig ) );
