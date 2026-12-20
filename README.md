@@ -14,7 +14,126 @@ This README is the landing page and the **specification of the interface** (mast
 own README with everything that is specific to the family: the instances of the device, their settings and the status of
 the implementation.
 
-> **Status: design.** No implementation exists yet, the interface below is a proposal. Stories and branches follow.
+> **Status: STM32H5 and STM32H7 implemented** (branches `Dev/STM32H5`, `Dev/STM32H7`). STM32H5: instances SAI1 and SAI2
+> of the STM32H562 / H563 / H573 and STM32H5E4 / H5E5 / H5F4 / H5F5 lines (the other STM32H5 lines have no SAI, every
+> function returns `SAI_REQUEST_ERROR` there), unit tests on all 12 lines, integration tests compiled but not run on
+> hardware. STM32H7: SAI1 .. SAI4 per line, unit tests on 7 lines, integration tests on NUCLEO-H7A3ZI-Q, NUCLEO-H723ZG
+> and NUCLEO-H755ZI-Q, see [STM32H7 implementation](#stm32h7-implementation). Other families: design, the interface
+> below is the specification.
+
+---
+
+## STM32H5 implementation
+
+| Item | STM32H5 |
+|---|---|
+| Instances | `SAI1`, `SAI2` (two sub-blocks A and B, 8-word FIFO); SPDIF output on both, PDM interface on `SAI1` only (`D[3:1]`, `CK[2:1]`, up to three microphone pairs) |
+| Kernel clock | PLL1 Q, PLL2 P or PLL3 P (`sai_ClkSrc_t`), one source for both sub-blocks of an instance, selected through the Rcc module |
+| Transfer | DMA (Gpdma, one channel per sub-block), circular or one shot buffer; no POLL / ISR transfer mode |
+| Protocols | I2S, MSB / LSB justified, PCM short / long, TDM, AC'97, SPDIF output (`SAI_PROTOCOL_*`), PDM |
+| Files | `Sai.c` (module), `Sai_Cfg.c` (frame, clock and register value calculations without register access), `Sai_Reg.c` (register access), `Sai_Pins.h` (generated pin lists) |
+
+How the interface behaves on STM32H5:
+
+- `Sai_Init` checks everything before it writes a register (lists, role and synchronization rules, protocol rules, pins of
+  the block, frame layout, kernel clock and the divider with the tolerance `MaxRateErrorPpm`), then configures the
+  kernel clock and the interrupt of the instance, the registers (verified by the read-back) and the pins; a failed step
+  deinitializes the block. The block is left stopped.
+- The sample rate of a master block is the kernel clock divided by `MCKDIV` (1..63) and by 256 / 512 (master clock output,
+  the frame is `2^n` bits) or by the frame length (no master clock output); the closer of the two neighbouring dividers is
+  used, `Sai_Get_SampleRate` / `Sai_Get_SampleRateError` return the achieved rate and its error in ppm.
+- Synchronization: `SAI_SYNC_INTERNAL` takes the clocks of the other sub-block of the instance, `SAI_SYNC_EXTERNAL` the
+  clocks of the other instance (the providing block sets `SyncOutput`). The slave is enabled before the master; the master
+  is disabled before the slave (RM0481 "Disabling the SAI"), the module checks both orders.
+- PDM: `Sai_Set_PdmConfig` (SAI1 only) first, then `Sai_Init` of the block A with `SAI_PROTOCOL_PDM`; no other block is
+  needed. `Sai_Set_PdmConfig` enables the kernel clock of SAI1 when no sub-block is initialized (the source of the block A
+  replaces it in `Sai_Init`); the clock is released by `Sai_Deinit` of the last sub-block or by `Sai_Set_PdmInactive` when
+  no sub-block is initialized. The block is a master
+  receiver, `SampleRate` is the frame synchronization rate (the bitstream clock is `8 x SampleRate`), the frame is 16 bits per
+  microphone pair. The first two frames after the start are invalid and the decimation is a task of the application.
+- SPDIF: master transmitter, 32 bit items (`sai_Sample32_t`, bits 26..24 are the status bits, 23..0 the data), the buffer
+  holds whole SPDIF blocks (a multiple of 384 items); after an underrun the stream is restarted by `Sai_Set_XferStop` and
+  `Sai_Set_XferStart` (RM0481 recovery sequence).
+- The module does no cache maintenance.
+
+Deviations from the specification above (reasons):
+
+- Added functions: `Sai_Get_DefaultPdmConfig`, `Sai_Get_SampleRateError`, `Sai_Get_MclkOutput`, `Sai_Set_XferErrorClear`.
+  `Sai_InitPdmGpio` is split into `Sai_InitPdmClkGpio` and `Sai_InitPdmDataGpio` (two pin lists).
+- The buffer of a stream is `void *`, its items are `sai_Sample_t` (16 bit, data sizes up to 16 bits) or `sai_Sample32_t`
+  (32 bit); the callbacks `XferHalfCallback` / `XferCompleteCallback` take no parameter, `ErrorCallback` gets the
+  `SAI_XFER_ERROR_*` bit mask.
+- The README text "the master is stopped last" contradicts RM0481 59.4.15 (the master is disabled first); the hardware rule is
+  implemented.
+- Kernel clock sources are limited to the three PLL outputs: the Rcc module reports no frequency for the `PER` and the
+  `CKIN` source of the SAI clock multiplexer.
+- The sample rate and the master clock output change only on a stopped block (`MCKDIV` has to be configured with `SAIEN = 0`).
+- The underrun sends zero slots in hardware; `MuteValue` applies to the mute mode, `AutoMute` mutes the transmitter after an
+  underrun. A one shot buffer keeps the block running after the complete callback until `Sai_Set_XferStop`.
+- Errata: ES0565 (STM32H562 / H563 / H573) and ES0621 (STM32H523 / H533) contain no SAI item; there is no errata sheet of the
+  STM32H5E / H5F lines among the references, so for them the errata are not verified.
+
+---
+
+## STM32H7 implementation
+
+Branch `Dev/STM32H7`, library `Sai_Lib`. The port of the STM32H5 module (the same interface; RM0433, RM0399, RM0455,
+RM0468, RM0477 chapter SAI, the same registers as STM32H5). Status: implemented. The unit tests (102 cases) pass on
+STM32H723, H743, H755, H7A3, H7B3, H7R3 and H7S7. The integration tests pass on NUCLEO-H7A3ZI-Q (9 pass), NUCLEO-H723ZG
+(9 pass, SAI4 included) and NUCLEO-H755ZI-Q (10 pass): the initialization of the instances, the sample rate on the PLL2,
+the one shot / circular / SPDIF streams on a DMA1 stream, the internal synchronization, the mute and the rejected SAI4
+stream; the loop-back and the PDM microphone need fixtures that no board has. The firmware also builds for STM32H7S3
+(NUCLEO-H7S3L8 not on the IT agent).
+
+### Device lines
+
+| Lines | Instances | Kernel clock multiplexers | DMA of the streams |
+|---|---|---|---|
+| STM32H742 / H743 / H745 / H747 / H750 / H753 / H755 / H757 | SAI1, SAI2, SAI3, SAI4 | SAI1SEL, SAI23SEL (shared by SAI2 and SAI3), SAI4ASEL / SAI4BSEL | DMA1 / DMA2 stream for SAI1 .. SAI3 (DMAMUX1); SAI4: none (BDMA only) |
+| STM32H723 / H725 / H730 / H733 / H735 | SAI1, SAI4 | SAI1SEL, SAI4ASEL / SAI4BSEL | DMA1 / DMA2 stream for SAI1; SAI4: none |
+| STM32H7A3 / H7B0 / H7B3 | SAI1, SAI2 | SAI1SEL, SAI2ASEL / SAI2BSEL | DMA1 / DMA2 stream |
+| STM32H7R3 / H7R7 / H7S3 / H7S7 | SAI1, SAI2 | SAI1SEL, SAI2SEL | GPDMA1 channel (HPDMA1 has no SAI request and is rejected) |
+
+- **Kernel clock.** The sources of the interface (PLL1 Q, PLL2 P, PLL3 P) exist on every instance. One source for both
+  blocks of an instance with one multiplexer (as on STM32H5); SAI4 and the SAI2 of STM32H7A3 / H7B0 / H7B3 have one
+  multiplexer per block: every block takes the source of its `Sai_Init`, `Sai_Set_ClkSrc` is rejected for such an
+  instance (deinitialize and initialize the block again) and `Sai_Get_ClkSrc` returns the source of the initialized
+  blocks when they agree. The multiplexer of a block keeps its source while the other block runs, so a block can come
+  back with another source only after both blocks were released. SAI2 and SAI3 of STM32H74x / H75x share SAI23SEL: the
+  Rcc module rejects a source that differs from the one of the running other instance (`Sai_Init` and `Sai_Set_ClkSrc`
+  return an error). The sources per_ck, I2S_CKIN and SPDIFRX are not offered (as on STM32H5).
+- **DMA.** Classic lines: one DMA1 / DMA2 stream per stream (`DmaPeriphId` = `DMA_PERIPH_1` / `DMA_PERIPH_2`,
+  `DmaChannelId` = `DMA_STREAM_0` ... `DMA_STREAM_7`, default DMA1 stream 0), circular or normal mode, half transfer
+  interrupt only with a half callback, the item size of the frame layout, at most 65535 bytes. STM32H7R / STM32H7S: the
+  STM32H5 Gpdma code on GPDMA1. SAI4 is served by the BDMA only, which has no Mcal module: its blocks are configured,
+  `Sai_Set_XferStart` returns `SAI_REQUEST_ERROR`.
+- **Buffers.** No cache maintenance (as decided for the STM32H7 ports): the stream buffers are in a region the DMA can
+  reach that is non-cacheable (MPU region of the application) or the application cleans / invalidates the range itself.
+- **Synchronization.** SYNCIN selects the instance whose clocks a block takes (RM0433 / RM0455 / RM0468 / RM0477 external
+  synchronization tables: the number of the instance minus one). On the lines with two instances "the other instance"
+  of the interface is unique (SAI1 / SAI2, SAI1 / SAI4). STM32H74x / H75x have four instances and the interface cannot
+  name the source: `SAI_SYNC_EXTERNAL` is rejected by `Sai_Init` there (`SyncOutput` stays available).
+- **Interrupts.** One global line per instance on the classic lines; STM32H7R / STM32H7S have one line per audio block,
+  both lines of an instance get the handler of the instance and the same priority.
+- **PDM.** On SAI1 and SAI4 (RM0433 / RM0468: only D[3:1] and CK[2:1]), up to three microphone pairs as on STM32H5;
+  `Sai_Set_PdmConfig` holds the clock of the block A multiplexer.
+- **Pins.** Generated from the STM32CubeMX database per family (`Sai_Pins.h`, gen_sai_pins_h7.py).
+
+### Device errata
+
+| Erratum | Lines (section) | Handling |
+|---|---|---|
+| Last SAI_SCK clock pulse truncated upon disabling SAI master with NODIV set and MCKDIV greater than one | H742 / H743 / H750 / H753, silicon revision Y only (ES0392 Rev 15 2.23.1) | Documented: the workaround of the sheet is the master clock ratio mode (`MclkOutput` active, NODIV cleared) or MCKDIV at 0 / 1 in the bit clock mode; stop the stream before the block is disabled. Not applied by the module. |
+| Last SAI_MCLK clock pulse truncated upon disabling SAI master | H742 / H743 / H750 / H753, silicon revision Y only (ES0392 Rev 15 2.23.2) | Documented: the workaround of the sheet is OUTDRIV set, which the module does not set (the outputs of the block would be driven before SAIEN); a codec that needs the last MCLK pulse is stopped before the block is disabled. |
+
+ES0445 Rev 6 (STM32H745 / H755 / H747 / H757), ES0478 Rev 12 (STM32H7A3 / H7B0 / H7B3), ES0491 Rev 9 (STM32H72x / H73x)
+and ES0596 Rev 10 (STM32H7R / STM32H7S) list no SAI erratum.
+
+### Not verified
+
+The kernel clock sources PLL1 Q and PLL3 P (the PLL2 only runs in the integration tests), the streams on STM32H7R /
+STM32H7S (GPDMA1), the loop-back of a received stream and the PDM microphone (no fixture), SAI3 and the shared SAI23SEL
+on hardware are verified by the unit tests only.
 
 ---
 
@@ -63,7 +182,7 @@ Rules:
 2. The sample rate is calculated from the kernel clock (read from the RCC module) and the dividers of the master
    clock and the bit clock. If the required rate cannot be made exactly, the closest one is used and
    `Sai_Get_SampleRate` returns the achieved value and its error; a result outside of the tolerance of
-   the configuration (`MaxRateError_ppm`) is an error.
+   the configuration (`MaxRateErrorPpm`) is an error.
 3. The audio format (data size, slots, protocol, role) is changed only on a stopped sub-block; the mute and the sample
    rate of a master block can be changed during the stream where the hardware allows it.
 4. The **stream buffer** is an array of samples; the half and the complete callback tell the application which half
@@ -82,9 +201,9 @@ master.
 
 | Family | Branch | Instances | Status |
 |---|---|---|---|
-| STM32H5 | `Dev/STM32H5` | `SAI1`, `SAI2` (STM32H562 / H563 / H573 and STM32H5E / H5F lines; not on STM32H503 / H523 / H533), two sub-blocks, 8-word FIFO, I2S, MSB / LSB justified, PCM / DSP, TDM, AC'97, SPDIF output, PDM (up to 3 microphone pairs), GPDMA | planned (first) |
+| STM32H5 | `Dev/STM32H5` | `SAI1`, `SAI2` (STM32H562 / H563 / H573 and STM32H5E / H5F lines; not on STM32H503 / H523 / H533), two sub-blocks, 8-word FIFO, I2S, MSB / LSB justified, PCM / DSP, TDM, AC'97, SPDIF output, PDM (up to 3 microphone pairs), GPDMA | implemented, unit tests on 12 lines, integration tests not run on hardware |
 | STM32U5 | `Dev/STM32U5` | `SAI1`, `SAI2` | planned |
-| STM32H7 | `Dev/STM32H7` | `SAI1` ... `SAI4` (`SAI4` on the low-power domain with its own DMA) | planned |
+| STM32H7 | `Dev/STM32H7` | `SAI1` ... `SAI4` per line (H74x / H75x: SAI1 .. SAI4, H72x / H73x: SAI1, SAI4, H7A3 / H7B: SAI1, SAI2, H7R / H7S: SAI1, SAI2), kernel clock per instance or per block, DMA1 / DMA2 stream (H7R / H7S: GPDMA1), SAI4 without a stream (BDMA only), PDM on SAI1 and SAI4; see [STM32H7 implementation](#stm32h7-implementation) | implemented, unit tests on 7 lines, integration tests on 3 boards |
 | STM32L4 | `Dev/STM32L4` | `SAI1`, `SAI2` | planned |
 | STM32G4 | `Dev/STM32G4` | `SAI1` | planned |
 | STM32F7 | `Dev/STM32F7` | `SAI1`, `SAI2` | planned |
@@ -208,6 +327,7 @@ pdmConfig.MicPairs = 2u;                                 /* two pairs = four mic
   region or the cache maintenance of the application.
 - **Mute.** The transmitter can send the mute value (the output in a defined state) without stopping the clock; an
   automatic mute after the underrun is configurable, the receiver can report the detection of the mute frames.
+- **SCK pin of a master block.** A master block with a free protocol (I2S, MSB / LSB justified, PCM, TDM) serializes only when its `SCK` pin is configured as the alternate function: with no `SCK` pin the FIFO of a transmitter stays full and the stream never completes (found on the NUCLEO-H563ZI). `Sai_Init` therefore rejects (`SAI_REQUEST_ERROR`) a master block of a free protocol without its `SCK` pin. The SPDIF output and the PDM interface have no `SCK` pin and are not affected.
 - **Not part of the first version:** the audio processing, the codec drivers, the DMA scatter-gather for non-contiguous
   buffers, the SPDIF receiver (the hardware has the output only), the sample rate conversion, the dynamic reconfiguration
   of the slot map during the stream.
@@ -219,7 +339,8 @@ pdmConfig.MicPairs = 2u;                                 /* two pairs = four mic
 - **Rcc** - peripheral clock, the kernel clock source selection and frequency (the audio PLL), reset
 - **Nvic** - interrupts
 - **Gpio** - `SCK`, `FS`, `SD`, `MCLK`, and the PDM clock and data pins
-- **Gpdma** - DMA transfers of the samples
+- **Gpdma** - DMA transfers of the samples (STM32H5, STM32H7R / STM32H7S)
+- **Dma** - DMA transfers of the samples on the classic STM32H7 lines (DMA1 / DMA2 streams)
 - **RAL (Register Abstraction Layer)** - used internally to access the registers
 
 All mandatory RCC, NVIC, GPIO and DMA configurations are handled internally.
